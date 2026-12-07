@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ג'ימיני</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#ffe3f1,#e6e0ff);font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%}
+button{position:fixed;bottom:5vh;left:50%;transform:translateX(-50%);font-size:2.2rem;padding:.6em 1.6em;border:0;border-radius:2em;background:#ff7eb6;color:#fff;box-shadow:0 .3em 0 #d4558f;cursor:pointer}
+#end{display:none;font-size:1.1rem;padding:.4em 1.2em;bottom:2vh;background:#b9a8ff;box-shadow:0 .2em 0 #8b78d6}
+#err{position:fixed;top:2vh;width:100%;text-align:center;color:#a33;font-size:1rem}
+</style></head><body>
+<div id="err"></div><button id="go">בואי נצחצח! 🦷</button><button id="end">סיום</button>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {Conversation} from 'https://esm.sh/@elevenlabs/client';
+
+const AGENT_ID = 'agent_2701m97jb2kqec4vncrnb00jjxtd';
+const NAME = 'שיילה';
+// הידעת יומי: [עובדה, שאלה קלה]. מתחלף לפי תאריך (?i=3 לבדיקה).
+const FACTS = [
+['לפרה יש ארבעה חדרים בבטן!','איך אומרת הפרה?'],
+['דבורים מכינות דבש מתוק.','איך אומרת הדבורה? זזזז!'],
+['הפיל שותה עם החדק שלו!','רוצה להראות לי חדק של פיל?'],
+['לג׳ירפה יש לשון ארוכה וסגולה.','את יכולה להוציא לשון ארוכה?'],
+['פרפר היה פעם זחל קטן.','איזה צבע הפרפר שאת אוהבת?'],
+['לתמנון יש שמונה ידיים!','בואי נספור ידיים. כמה ידיים יש לך?'],
+['חתולים מגרגרים כשהם שמחים.','איך אומר החתול?'],
+['לחלזון יש בית על הגב.','איך הוא הולך? לאט או מהר?'],
+['לקשת בענן יש שבעה צבעים.','איזה צבע את הכי אוהבת?'],
+['לנמלה קטנה יש כוח גדול!','רוצה להיות חזקה כמו נמלה?'],
+['הינשוף רואה טוב בלילה.','איך אומר הינשוף?'],
+['לקנגורו יש כיס לתינוק שלו.','איך הקנגורו זז? קופצים!'],
+['לצב יש שריון על הגב.','צב הולך מהר או לאט?'],
+['תרנגולת מטילה ביצים.','איך אומרת התרנגולת?'],
+['האריה שואג חזק חזק!','את יכולה לשאוג כמו אריה?'],
+['דגים נושמים עם זימים, בתוך המים.','איך שוחה הדג?'],
+['לארנבת יש אוזניים ארוכות ששומעות טוב.','איפה האוזניים שלך?'],
+['עכביש טווה קורים עדינים.','כמה רגליים יש לך?'],
+['לתות יש גרגרים קטנים בחוץ.','את אוהבת תותים?'],
+['סוסים יכולים לישון בעמידה!','איך אומר הסוס?'],
+['הלב שלנו הולך בום בום בום.','בואי נשמע, איפה הלב שלך?'],
+['חיידקים קטנים אוהבים סוכר. מברשת מנקה אותם!','איפה השיניים שלך? תראי לי!'],
+['השמש מאירה ביום, והכוכבים בלילה.','מה את רואה בשמיים?'],
+['פינגווינים מחליקים על הבטן בשלג!','רוצה להחליק כמו פינגווין?'],
+['עצים שותים מים דרך השורשים.','איך נראה עץ? יש לו עלים?'],
+['דולפינים קופצים מעל המים.','איך קופץ הדולפין?'],
+['הצפרדע קופצת ואומרת קורק.','איך אומרת הצפרדע?'],
+['לברווז יש רגליים כמו משוטים.','איך אומר הברווז?'],
+['הכבשה נותנת צמר חם.','איך אומרת הכבשה?'],
+['הירח נראה גדול ובהיר בלילה.','את אוהבת את הירח?'],
+];
+const i = +new URLSearchParams(location.search).get('i') || Math.floor(Date.now()/864e5);
+const [fact, question] = FACTS[i % FACTS.length];
+
+// ---- דמות תלת ממד בסגנון בובה ----
+const R = new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(devicePixelRatio); document.body.prepend(R.domElement);
+const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(35,1,.1,50); C.position.set(0,.2,15);
+S.add(new THREE.HemisphereLight(0xffffff,0xffc8e6,1.6));
+const sun = new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(3,5,6); S.add(sun);
+const mat = (c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const mesh=(g,m,p=[0,0,0],s=[1,1,1])=>{const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);return o};
+const U = new THREE.Group(); S.add(U);
+const white=mat(0xfff7fb), pink=mat(0xffb3d9), dark=mat(0x3a2a4a,.3);
+U.add(mesh(new THREE.SphereGeometry(1.7,48,32),white,[0,-1.9,0],[1,1.05,.9]));            // גוף
+const head=new THREE.Group(); head.position.y=.9; U.add(head);
+head.add(mesh(new THREE.SphereGeometry(1.8,64,48),white,[0,0,0],[1.05,.95,.95]));        // ראש
+for(const x of[-1,1]){
+  head.add(mesh(new THREE.ConeGeometry(.45,1,24),white,[x*1.1,1.75,0],[1,1,.6])).rotation.z=-x*.3; // אוזן
+  head.add(mesh(new THREE.ConeGeometry(.25,.7,24),pink,[x*1.1,1.7,.18],[1,1,.4])).rotation.z=-x*.3;
+  head.add(mesh(new THREE.SphereGeometry(.34,24,24),pink,[x*1.05,-.35,1.45],[1,.7,.4]));   // לחיים
+}
+const horn=mesh(new THREE.ConeGeometry(.38,1.9,32),mat(0xffd966,.3),[0,2.35,.1]); head.add(horn);
+for(let k=0;k<4;k++){const t=new THREE.Mesh(new THREE.TorusGeometry(.33-k*.06,.045,8,24),mat(0xffb300,.3));t.position.set(0,1.75+k*.38,.1);t.rotation.x=Math.PI/2;head.add(t)}
+[0xff8fc8,0xb9a8ff,0x8fd9ff,0xfff29a].forEach((c,k)=>head.add(mesh(new THREE.SphereGeometry(.5-k*.04,24,24),mat(c),[-1.45+k*.05,1.2-k*.7,-.2])));  // רעמה
+const eyes=[-1,1].map(x=>{const e=new THREE.Group();e.position.set(x*.72,.2,1.52);
+  e.add(mesh(new THREE.SphereGeometry(.34,32,32),dark,[0,0,0],[1,1.15,.5]));
+  e.add(mesh(new THREE.SphereGeometry(.11,16,16),white,[.1,.14,.16]));head.add(e);return e});
+const mouth=mesh(new THREE.SphereGeometry(.42,32,24),mat(0x8a2b4f,.4),[0,-.55,1.55],[1,.12,.35]); head.add(mouth);
+
+// ---- ליפסינג: פתיחת הפה לפי עוצמת הקול של הסוכן ----
+let conv=null, open=0;
+addEventListener('resize',fit); function fit(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();U.scale.setScalar(Math.min(1,innerWidth/innerHeight*1.15))}fit();
+R.setAnimationLoop(t=>{
+  t/=1000;
+  const v = conv ? Math.min(1,conv.getOutputVolume()*3.5) : 0;
+  open += (v-open)*.45;
+  mouth.scale.y = .12+open*.95; mouth.position.y=-.55-open*.12;
+  head.rotation.z = Math.sin(t*1.3)*.04+open*.03; head.rotation.y=Math.sin(t*.7)*.08;
+  U.position.y = Math.sin(t*1.8)*.05;
+  const blink = (t%4)<.12 ? .1 : 1; eyes.forEach(e=>e.scale.y=blink);
+  R.render(S,C);
+});
+
+// ---- שיחה ----
+const $=id=>document.getElementById(id), go=$('go'), end=$('end');
+go.onclick=async()=>{
+  go.disabled=true; $('err').textContent='';
+  try{
+    await navigator.mediaDevices.getUserMedia({audio:true});
+    conv = await Conversation.startSession({agentId:AGENT_ID, connectionType:'webrtc',
+      dynamicVariables:{fact,question,opening:`שלום ${NAME}! אני ג׳ימיני! הידעת? ${fact} ${question}`},
+      onDisconnect:()=>{conv=null;go.style.display='';go.disabled=false;end.style.display='none'},
+      onError:m=>$('err').textContent=String(m)});
+    go.style.display='none'; end.style.display='block';
+  }catch(e){$('err').textContent='צריך לאשר מיקרופון ואינטרנט';go.disabled=false}
+};
+end.onclick=()=>conv?.endSession();
+</script></body></html>
