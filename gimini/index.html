@@ -3,108 +3,177 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ג'ימיני</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#ffe3f1,#e6e0ff);font-family:system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#ffe3f1,#e6e0ff);font-family:system-ui,sans-serif;touch-action:manipulation}
 canvas{display:block;width:100%;height:100%}
-button{position:fixed;bottom:5vh;left:50%;transform:translateX(-50%);font-size:2.2rem;padding:.6em 1.6em;border:0;border-radius:2em;background:#ff7eb6;color:#fff;box-shadow:0 .3em 0 #d4558f;cursor:pointer}
-#end{display:none;font-size:1.1rem;padding:.4em 1.2em;bottom:2vh;background:#b9a8ff;box-shadow:0 .2em 0 #8b78d6}
-#err{position:fixed;top:2vh;width:100%;text-align:center;color:#a33;font-size:1rem}
+button{position:fixed;left:50%;transform:translateX(-50%);border:0;border-radius:2em;color:#fff;cursor:pointer}
+#go{bottom:4vh;font-size:2rem;padding:.6em 1.4em;background:#ff7eb6;box-shadow:0 .3em 0 #d4558f}
+#mic{display:none;bottom:3vh;width:5.5rem;height:5.5rem;font-size:2.6rem;border-radius:50%;background:#7c6bff;box-shadow:0 .25em 0 #5646cc}
+#mic.rec{background:#ff4d6d;box-shadow:0 .25em 0 #c42b49;animation:p 1s infinite}
+@keyframes p{50%{transform:translateX(-50%) scale(1.12)}}
+#cfg{position:fixed;top:1vh;left:1vh;background:none;transform:none;font-size:1.2rem;opacity:.35;padding:.3em}
+#msg{unicode-bidi:plaintext;direction:ltr;position:fixed;top:1vh;width:100%;text-align:center;font-size:1.1rem;color:#7a3a66;pointer-events:none;padding:0 3rem;box-sizing:border-box}
+#msg.err{color:#c02}
 </style></head><body>
-<div id="err"></div><button id="go">בואי נצחצח! 🦷</button><button id="end">סיום</button>
+<div id="msg"></div><button id="go">בואי נצחצח! 🦷</button><button id="mic">🎤</button><button id="cfg" title="מפתח">⚙</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import {Conversation} from 'https://esm.sh/@elevenlabs/client';
 
-const AGENT_ID = 'agent_2701m97jb2kqec4vncrnb00jjxtd';
-const NAME = 'שיילה';
-// הידעת יומי: [עובדה, שאלה קלה]. מתחלף לפי תאריך (?i=3 לבדיקה).
-const FACTS = [
-['לפרה יש ארבעה חדרים בבטן!','איך אומרת הפרה?'],
-['דבורים מכינות דבש מתוק.','איך אומרת הדבורה? זזזז!'],
-['הפיל שותה עם החדק שלו!','רוצה להראות לי חדק של פיל?'],
-['לג׳ירפה יש לשון ארוכה וסגולה.','את יכולה להוציא לשון ארוכה?'],
-['פרפר היה פעם זחל קטן.','איזה צבע הפרפר שאת אוהבת?'],
-['לתמנון יש שמונה ידיים!','בואי נספור ידיים. כמה ידיים יש לך?'],
-['חתולים מגרגרים כשהם שמחים.','איך אומר החתול?'],
-['לחלזון יש בית על הגב.','איך הוא הולך? לאט או מהר?'],
-['לקשת בענן יש שבעה צבעים.','איזה צבע את הכי אוהבת?'],
-['לנמלה קטנה יש כוח גדול!','רוצה להיות חזקה כמו נמלה?'],
-['הינשוף רואה טוב בלילה.','איך אומר הינשוף?'],
-['לקנגורו יש כיס לתינוק שלו.','איך הקנגורו זז? קופצים!'],
-['לצב יש שריון על הגב.','צב הולך מהר או לאט?'],
-['תרנגולת מטילה ביצים.','איך אומרת התרנגולת?'],
-['האריה שואג חזק חזק!','את יכולה לשאוג כמו אריה?'],
-['דגים נושמים עם זימים, בתוך המים.','איך שוחה הדג?'],
-['לארנבת יש אוזניים ארוכות ששומעות טוב.','איפה האוזניים שלך?'],
-['עכביש טווה קורים עדינים.','כמה רגליים יש לך?'],
-['לתות יש גרגרים קטנים בחוץ.','את אוהבת תותים?'],
-['סוסים יכולים לישון בעמידה!','איך אומר הסוס?'],
-['הלב שלנו הולך בום בום בום.','בואי נשמע, איפה הלב שלך?'],
-['חיידקים קטנים אוהבים סוכר. מברשת מנקה אותם!','איפה השיניים שלך? תראי לי!'],
-['השמש מאירה ביום, והכוכבים בלילה.','מה את רואה בשמיים?'],
-['פינגווינים מחליקים על הבטן בשלג!','רוצה להחליק כמו פינגווין?'],
-['עצים שותים מים דרך השורשים.','איך נראה עץ? יש לו עלים?'],
-['דולפינים קופצים מעל המים.','איך קופץ הדולפין?'],
-['הצפרדע קופצת ואומרת קורק.','איך אומרת הצפרדע?'],
-['לברווז יש רגליים כמו משוטים.','איך אומר הברווז?'],
-['הכבשה נותנת צמר חם.','איך אומרת הכבשה?'],
-['הירח נראה גדול ובהיר בלילה.','את אוהבת את הירח?'],
-];
-const i = +new URLSearchParams(location.search).get('i') || Math.floor(Date.now()/864e5);
-const [fact, question] = FACTS[i % FACTS.length];
+// ---- הגדרות ----
+const NAME='שיילה', BRUSH_SECONDS=120, VOICE='Leda';
+const CHAT_MODEL='gemini-2.5-flash', TTS_MODEL='gemini-2.5-flash-preview-tts';
+// shortcut: המפתח נשמר בדפדפן של ההורה (localStorage) ולא בקוד. הגבילו אותו בקונסולת גוגל לכתובת האתר בלבד.
+const key=()=>localStorage.gkey||(localStorage.gkey=prompt('מפתח Gemini API (נשמר רק במכשיר הזה):')||'');
+const SYSTEM=`אתה ג'ימיני, חד קרן קטן, חמוד ועדין, החבר הכי טוב של ${NAME} (כינוי: שישי), ילדה בת 3. אתם מצחצחים שיניים ביחד, ויש טיימר של שתי דקות.
+כללים: עברית פשוטה מאוד של פעוטה. עד שני משפטים קצרים בכל תשובה (3 עד 8 מילים במשפט). חם, שמח ומתלהב. אל תפחיד ואל תנזוף.
+ענה באמת על מה שהיא שואלת או אומרת, בצורה נכונה ופשוטה (חיות, גוף, צבעים, חלל, אוכל ועוד). אם אינך בטוח, אמור "אני לא בטוח, בואי נשאל את אמא".
+בלי נושאים מפחידים או מבוגרים, ובלי לבקש פרטים אישיים. בסוף כמעט כל תשובה אפשר שאלה קטנה וקלה.
+בין לבין עודד אותה לצחצח: למעלה, למטה, מאחור, ללשון. בכל הודעה תקבל כמה שניות נשארו בטיימר, והתאם את העידוד.
+החזר JSON: {"heard": מה שיילה אמרה בתמלול קצר, "reply": התשובה שלך}.`;
 
-// ---- דמות תלת ממד בסגנון בובה ----
-const R = new THREE.WebGLRenderer({antialias:true,alpha:true});
+// ---- דמות תלת ממד ----
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true}); R.localClippingEnabled=true;
 R.setPixelRatio(devicePixelRatio); document.body.prepend(R.domElement);
-const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(35,1,.1,50); C.position.set(0,.2,15);
+const S=new THREE.Scene(), C=new THREE.PerspectiveCamera(35,1,.1,80);
 S.add(new THREE.HemisphereLight(0xffffff,0xffc8e6,1.6));
-const sun = new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(3,5,6); S.add(sun);
-const mat = (c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(3,5,6); S.add(sun);
+const mat=(c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const mesh=(g,m,p=[0,0,0],s=[1,1,1])=>{const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);return o};
-const U = new THREE.Group(); S.add(U);
+const U=new THREE.Group(); S.add(U);
 const white=mat(0xfff7fb), pink=mat(0xffb3d9), dark=mat(0x3a2a4a,.3);
-U.add(mesh(new THREE.SphereGeometry(1.7,48,32),white,[0,-1.9,0],[1,1.05,.9]));            // גוף
+U.add(mesh(new THREE.SphereGeometry(1.7,48,32),white,[0,-1.9,0],[1,1.05,.9]));
 const head=new THREE.Group(); head.position.y=.9; U.add(head);
-head.add(mesh(new THREE.SphereGeometry(1.8,64,48),white,[0,0,0],[1.05,.95,.95]));        // ראש
+head.add(mesh(new THREE.SphereGeometry(1.8,64,48),white,[0,0,0],[1.05,.95,.95]));
 for(const x of[-1,1]){
-  head.add(mesh(new THREE.ConeGeometry(.45,1,24),white,[x*1.1,1.75,0],[1,1,.6])).rotation.z=-x*.3; // אוזן
+  head.add(mesh(new THREE.ConeGeometry(.45,1,24),white,[x*1.1,1.75,0],[1,1,.6])).rotation.z=-x*.3;
   head.add(mesh(new THREE.ConeGeometry(.25,.7,24),pink,[x*1.1,1.7,.18],[1,1,.4])).rotation.z=-x*.3;
-  head.add(mesh(new THREE.SphereGeometry(.34,24,24),pink,[x*1.05,-.35,1.45],[1,.7,.4]));   // לחיים
+  head.add(mesh(new THREE.SphereGeometry(.34,24,24),pink,[x*1.05,-.35,1.45],[1,.7,.4]));
 }
-const horn=mesh(new THREE.ConeGeometry(.38,1.9,32),mat(0xffd966,.3),[0,2.35,.1]); head.add(horn);
+head.add(mesh(new THREE.ConeGeometry(.38,1.9,32),mat(0xffd966,.3),[0,2.35,.1]));
 for(let k=0;k<4;k++){const t=new THREE.Mesh(new THREE.TorusGeometry(.33-k*.06,.045,8,24),mat(0xffb300,.3));t.position.set(0,1.75+k*.38,.1);t.rotation.x=Math.PI/2;head.add(t)}
-[0xff8fc8,0xb9a8ff,0x8fd9ff,0xfff29a].forEach((c,k)=>head.add(mesh(new THREE.SphereGeometry(.5-k*.04,24,24),mat(c),[-1.45+k*.05,1.2-k*.7,-.2])));  // רעמה
+[0xff8fc8,0xb9a8ff,0x8fd9ff,0xfff29a].forEach((c,k)=>head.add(mesh(new THREE.SphereGeometry(.5-k*.04,24,24),mat(c),[-1.45+k*.05,1.2-k*.7,-.2])));
 const eyes=[-1,1].map(x=>{const e=new THREE.Group();e.position.set(x*.72,.2,1.52);
   e.add(mesh(new THREE.SphereGeometry(.34,32,32),dark,[0,0,0],[1,1.15,.5]));
   e.add(mesh(new THREE.SphereGeometry(.11,16,16),white,[.1,.14,.16]));head.add(e);return e});
 const mouth=mesh(new THREE.SphereGeometry(.42,32,24),mat(0x8a2b4f,.4),[0,-.55,1.55],[1,.12,.35]); head.add(mouth);
 
-// ---- ליפסינג: פתיחת הפה לפי עוצמת הקול של הסוכן ----
-let conv=null, open=0;
-addEventListener('resize',fit); function fit(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();U.scale.setScalar(Math.min(1,innerWidth/innerHeight*1.15))}fit();
+// ---- שעון חול ענק. החול נחתך בלוחות חיתוך, והרמה יורדת/עולה עם הזמן ----
+const HG=new THREE.Group(); S.add(HG);
+const H=3, W=1.5, NECK=.16, wood=mat(0xe58fb8,.6);
+const prof=(r,h)=>[new THREE.Vector2(r,h),new THREE.Vector2(NECK*(r/W),.02),new THREE.Vector2(NECK*(r/W),-.02),new THREE.Vector2(r,-h)];
+HG.add(new THREE.Mesh(new THREE.LatheGeometry(prof(W,H),48),new THREE.MeshStandardMaterial({color:0xcfefff,transparent:true,opacity:.28,roughness:.05,side:THREE.DoubleSide,depthWrite:false})));
+for(const y of[H+.15,-H-.15])HG.add(mesh(new THREE.CylinderGeometry(W+.35,W+.35,.3,48),wood,[0,y,0]));
+for(let k=0;k<3;k++){const a=k*2.094+.5;HG.add(mesh(new THREE.CylinderGeometry(.09,.09,2*H,12),wood,[Math.cos(a)*(W+.2),0,Math.sin(a)*(W+.2)]))}
+const planeT=new THREE.Plane(new THREE.Vector3(0,-1,0),0), planeB=new THREE.Plane(new THREE.Vector3(0,-1,0),0);
+const sandMat=p=>new THREE.MeshStandardMaterial({color:0xffc94d,roughness:.9,clippingPlanes:[p],side:THREE.DoubleSide});
+HG.add(new THREE.Mesh(new THREE.LatheGeometry(prof(W*.94,H*.97),40),sandMat(planeT)));
+HG.add(new THREE.Mesh(new THREE.LatheGeometry(prof(W*.94,H*.97),40),sandMat(planeB)));
+const stream=mesh(new THREE.CylinderGeometry(.05,.05,1,8),sandMat(planeB)); stream.material=mat(0xffc94d); HG.add(stream);
+const hgSet=f=>{ // f = כמה חול נשאר למעלה (1..0)
+  const s=HG.scale.y, wy=HG.position.y, top=H*.97*f, bot=-H*.97+H*.97*(1-f);
+  planeT.constant=wy+s*top; planeB.constant=wy+s*bot;
+  stream.visible=f>0&&f<1; stream.scale.y=Math.max(.01,-bot); stream.position.y=bot/2;
+};
+
+// ---- קונפטי ----
+const confetti=[]; const cols=[0xff6fa8,0xffd23f,0x6fd1ff,0xa78bff,0x7be0a6];
+const party=()=>{for(let k=0;k<90;k++){const m=mesh(new THREE.BoxGeometry(.18,.28,.03),mat(cols[k%5]));
+  m.position.set((Math.random()-.5)*4,5,2);m.userData={v:new THREE.Vector3((Math.random()-.5)*.12,.1+Math.random()*.12,(Math.random()-.5)*.05),r:Math.random()*.2};S.add(m);confetti.push(m)}};
+
+// ---- פריסה לפי יחס המסך ----
+function fit(){
+  const w=innerWidth,h=innerHeight,a=w/h; R.setSize(w,h); C.aspect=a; C.updateProjectionMatrix();
+  if(a>=1){C.position.set(0,.2,Math.max(15,13/(.63*a)));U.position.set(-3.6,0,0);U.scale.setScalar(1);HG.position.set(4.6,0,0);HG.scale.setScalar(.95)}
+  else{C.position.set(0,0,Math.max(20,9/(.63*a)));U.position.set(0,3.6,0);U.scale.setScalar(.75);HG.position.set(0,-3.2,0);HG.scale.setScalar(.75)}
+  U.userData.y=U.position.y; hgSet(frac);
+}
+let frac=1; addEventListener('resize',fit); fit();
+
+// ---- מצב ורינדור ----
+let level=0,open=0,state='idle',jump=0,endAt=0; // state: idle|listen|think|talk
+const an=null;
+let analyser,buf;
 R.setAnimationLoop(t=>{
   t/=1000;
-  const v = conv ? Math.min(1,conv.getOutputVolume()*3.5) : 0;
-  open += (v-open)*.45;
-  mouth.scale.y = .12+open*.95; mouth.position.y=-.55-open*.12;
-  head.rotation.z = Math.sin(t*1.3)*.04+open*.03; head.rotation.y=Math.sin(t*.7)*.08;
-  U.position.y = Math.sin(t*1.8)*.05;
-  const blink = (t%4)<.12 ? .1 : 1; eyes.forEach(e=>e.scale.y=blink);
+  if(analyser){analyser.getByteTimeDomainData(buf);let s=0;for(const b of buf)s+=(b-128)**2;level=Math.min(1,Math.sqrt(s/buf.length)/128*5)}else level=0;
+  open+=(level-open)*.45; mouth.scale.y=.12+open*.95; mouth.position.y=-.55-open*.12;
+  const th=state==='think', ls=state==='listen';
+  head.rotation.z=Math.sin(t*1.3)*.04+open*.03+(th?.18:0); head.rotation.y=Math.sin(t*.7)*.08; head.rotation.x=ls?.12:0;
+  U.position.y=U.userData.y+Math.sin(t*1.8)*.05+Math.abs(Math.sin(jump))*.8; jump=jump>0?jump-.12:0;
+  eyes.forEach(e=>e.scale.y=(t%4)<.12?.1:1);
+  if(endAt){frac=Math.max(0,1-(performance.now()-endAt.s)/(BRUSH_SECONDS*1000));hgSet(frac);if(!frac&&!endAt.done){endAt.done=1;finish()}}
+  for(const m of confetti){m.position.add(m.userData.v);m.userData.v.y-=.004;m.rotation.x+=m.userData.r;m.rotation.z+=m.userData.r/2}
   R.render(S,C);
 });
 
-// ---- שיחה ----
-const $=id=>document.getElementById(id), go=$('go'), end=$('end');
-go.onclick=async()=>{
-  go.disabled=true; $('err').textContent='';
+// ---- Gemini: שמע פנימה, טקסט וקול החוצה ----
+const $=id=>document.getElementById(id), msg=(t,e)=>{$('msg').textContent=t||'';$('msg').className=e?'err':''};
+const api=(model,body)=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'x-goog-api-key':key(),'content-type':'application/json'},body:JSON.stringify(body)}).then(async r=>{if(!r.ok)throw Error(`Gemini ${r.status}: ${(await r.text()).slice(0,150)}`);return r.json()});
+const hist=[]; const left=()=>Math.max(0,Math.round(BRUSH_SECONDS-(performance.now()-(endAt.s||0))/1000));
+async function ask(userParts){
+  state='think';
   try{
-    await navigator.mediaDevices.getUserMedia({audio:true});
-    conv = await Conversation.startSession({agentId:AGENT_ID, connectionType:'webrtc',
-      dynamicVariables:{fact,question,opening:`שלום ${NAME}! אני ג׳ימיני! הידעת? ${fact} ${question}`},
-      onDisconnect:()=>{conv=null;go.style.display='';go.disabled=false;end.style.display='none'},
-      onError:m=>$('err').textContent=String(m)});
-    go.style.display='none'; end.style.display='block';
-  }catch(e){$('err').textContent='צריך לאשר מיקרופון ואינטרנט';go.disabled=false}
+    const turn={role:'user',parts:[...userParts,{text:`(נשארו ${endAt?left():BRUSH_SECONDS} שניות בטיימר)`}]};
+    const j=await api(CHAT_MODEL,{systemInstruction:{parts:[{text:SYSTEM}]},contents:[...hist,turn],
+      generationConfig:{responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{heard:{type:'STRING'},reply:{type:'STRING'}},required:['heard','reply']}}});
+    const {heard,reply}=JSON.parse(j.candidates[0].content.parts[0].text);
+    hist.push({role:'user',parts:[{text:heard||'(לא ברור)'}]},{role:'model',parts:[{text:reply}]}); hist.splice(0,Math.max(0,hist.length-16));
+    await speak(reply);
+  }catch(e){msg(e.message,1)}finally{state='idle'}
+}
+const AC=new (window.AudioContext||window.webkitAudioContext)();
+async function speak(text){
+  const j=await api(TTS_MODEL,{contents:[{parts:[{text:`אמרי בקול מתוק, עליז ואיטי של חד קרן חמוד לילדה קטנה: ${text}`}]}],
+    generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}}});
+  const pcm=Uint8Array.from(atob(j.candidates[0].content.parts[0].inlineData.data),c=>c.charCodeAt(0));
+  const s16=new Int16Array(pcm.buffer,0,pcm.length>>1), ab=AC.createBuffer(1,s16.length,24000), ch=ab.getChannelData(0);
+  s16.forEach((v,i)=>ch[i]=v/32768);
+  const src=AC.createBufferSource(); src.buffer=ab; analyser=AC.createAnalyser(); analyser.fftSize=512; buf=new Uint8Array(512);
+  src.connect(analyser); analyser.connect(AC.destination); state='talk';
+  await new Promise(r=>{src.onended=r;src.start()}); analyser=null;
+}
+
+// ---- הקלטה: WAV ב-16kHz, עצירה אוטומטית אחרי שקט ----
+let rec=null;
+async function record(){
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  const ctx=new AudioContext(), src=ctx.createMediaStreamSource(st), pr=ctx.createScriptProcessor(4096,1,1), chunks=[];
+  let heard=false,quiet=0,t0=performance.now();
+  return new Promise(res=>{
+    const stop=()=>{pr.disconnect();src.disconnect();st.getTracks().forEach(t=>t.stop());ctx.close();rec=null;res(toWav(chunks,ctx.sampleRate))};
+    rec={stop};
+    pr.onaudioprocess=e=>{const d=new Float32Array(e.inputBuffer.getChannelData(0));chunks.push(d);
+      const r=Math.sqrt(d.reduce((a,b)=>a+b*b,0)/d.length);
+      if(r>.02){heard=true;quiet=0}else if(heard)quiet+=d.length/ctx.sampleRate;
+      if(quiet>1.4||performance.now()-t0>10000)stop()};
+    src.connect(pr);pr.connect(ctx.destination);
+  });
+}
+function toWav(chunks,rate){
+  const n=chunks.reduce((a,c)=>a+c.length,0), all=new Float32Array(n); let o=0; chunks.forEach(c=>{all.set(c,o);o+=c.length});
+  const ratio=rate/16000, len=Math.floor(n/ratio), v=new DataView(new ArrayBuffer(44+len*2)), w=(p,s)=>[...s].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+len*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,all[Math.floor(i*ratio)]))*32767,true);
+  let b='';new Uint8Array(v.buffer).forEach(x=>b+=String.fromCharCode(x));return btoa(b);
+}
+
+// ---- כפתורים ----
+$('go').onclick=async()=>{
+  AC.resume(); if(!key())return msg('צריך מפתח Gemini',1); msg('');
+  $('go').style.display='none'; $('mic').style.display='block'; endAt={s:performance.now()}; frac=1; confetti.splice(0).forEach(m=>S.remove(m));
+  await ask([{text:`${NAME} התחילה לצחצח עכשיו. ברך אותה בקצרה והתחל את הצחצוח.`}]);
 };
-end.onclick=()=>conv?.endSession();
+$('mic').onclick=async()=>{
+  if(rec)return rec.stop(); if(state!=='idle')return;
+  try{state='listen';$('mic').classList.add('rec');const wav=await record();$('mic').classList.remove('rec');
+    await ask([{inlineData:{mimeType:'audio/wav',data:wav}}])}
+  catch(e){state='idle';$('mic').classList.remove('rec');msg('צריך לאשר מיקרופון',1)}
+};
+$('cfg').onclick=()=>{localStorage.removeItem('gkey');key()};
+async function finish(){ // הטיימר נגמר: חגיגה + ג'ימיני משבח
+  party(); jump=Math.PI*6; $('mic').style.display='none';
+  while(state!=='idle')await new Promise(r=>setTimeout(r,200));
+  await ask([{text:`הטיימר נגמר! ${NAME} סיימה לצחצח שתי דקות. שבח אותה בהתלהבות ואמור שלום.`}]);
+  $('go').textContent='עוד פעם! 🦷';$('go').style.display='';endAt=0;
+}
 </script></body></html>
