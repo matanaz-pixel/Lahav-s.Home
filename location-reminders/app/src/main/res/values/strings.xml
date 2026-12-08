@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">תזכורות מקום</string>
+
+    <!-- התראות -->
+    <string name="channel_alerts">תזכורות</string>
+    <string name="channel_tracking">מעקב התקרבות</string>
+    <string name="tracking_title">מתקרב למקום עם תזכורת</string>
+    <string name="tracking_text">מיקום מדויק פועל זמנית כדי להתריע ברגע ההגעה</string>
+    <string name="the_place">המקום</string>
+    <string name="arrived_at">הגעת ל%1$s</string>
+    <string name="left_from">יצאת מ%1$s</string>
+    <string name="action_done">בוצע</string>
+    <string name="action_snooze_15">נשנה 15 דק\'</string>
+    <string name="action_snooze_60">נשנה שעה</string>
+
+    <!-- רשימה -->
+    <string name="list_empty">אין עדיין תזכורות.\nלחץ על + כדי להוסיף.</string>
+    <string name="add">הוספה</string>
+    <string name="settings">הגדרות ובדיקת מערכת</string>
+    <string name="delete">מחיקה</string>
+    <string name="delete_confirm">למחוק את \"%1$s\"?</string>
+    <string name="cancel">ביטול</string>
+    <string name="trigger_enter_short">בכניסה</string>
+    <string name="trigger_exit_short">ביציאה</string>
+    <string name="trigger_both_short">בכניסה וביציאה</string>
+    <string name="repeating_short">חוזרת</string>
+    <string name="fast_short">מהיר</string>
+    <string name="meters">%1$d מ\'</string>
+    <string name="health_banner">משהו מונע מהתזכורות לעבוד. לחץ לבדיקה.</string>
+
+    <!-- עריכה -->
+    <string name="new_reminder">תזכורת חדשה</string>
+    <string name="edit_reminder">עריכת תזכורת</string>
+    <string name="title_label">מה להזכיר?</string>
+    <string name="note_label">הערה (לא חובה)</string>
+    <string name="place_label">שם המקום</string>
+    <string name="search_hint">חיפוש כתובת או מקום</string>
+    <string name="search">חיפוש</string>
+    <string name="search_none">לא נמצאו תוצאות</string>
+    <string name="search_error">אין חיבור לשרת החיפוש. נסה שוב.</string>
+    <string name="map_hint">לחיצה ארוכה על המפה בוחרת נקודה</string>
+    <string name="radius_label">רדיוס: %1$d מ\'</string>
+    <string name="radius_hint">מתחת ל-100 מ\' אנדרואיד לא אמין. רדיוס גדול יותר מתריע מוקדם יותר.</string>
+    <string name="when_label">מתי להתריע</string>
+    <string name="trigger_enter">כשאני מגיע</string>
+    <string name="trigger_exit">כשאני יוצא</string>
+    <string name="trigger_both">בשניהם</string>
+    <string name="repeating_label">תזכורת חוזרת (בכל הגעה)</string>
+    <string name="fast_label">התראה מהירה</string>
+    <string name="fast_hint">מפעיל GPS מדויק רק כשמתקרבים (עד 3 ק\"מ), ומתריע תוך שניות במקום עד כמה דקות. צריכת סוללה קטנה ורק בזמן ההתקרבות. משפיע רק על התראת הגעה.</string>
+    <string name="save">שמירה</string>
+    <string name="need_title">צריך לכתוב מה להזכיר</string>
+    <string name="need_point">צריך לבחור נקודה במפה</string>
+    <string name="too_many">הגעת למגבלה של %1$d תזכורות פעילות (מגבלה של אנדרואיד). כבה תזכורת אחרת קודם.</string>
+    <string name="my_location">המיקום שלי</string>
+    <string name="back">חזרה</string>
+
+    <!-- בריאות -->
+    <string name="health_title">בדיקת מערכת</string>
+    <string name="health_intro">כדי שהתזכורת תקפוץ גם כשהאפליקציה סגורה והמסך נעול, כל הסעיפים צריכים להיות ירוקים.</string>
+    <string name="h_location_on">שירותי המיקום בטלפון פעילים</string>
+    <string name="h_fine">הרשאת מיקום מדויק</string>
+    <string name="h_background">מיקום \"תמיד\" (גם ברקע)</string>
+    <string name="h_background_why">בלי זה אנדרואיד לא יעיר את האפליקציה כשתגיע. במסך שייפתח בחר \"אישור כל הזמן\".</string>
+    <string name="h_notifications">הרשאה להציג התראות</string>
+    <string name="h_battery">פטור מחיסכון בסוללה</string>
+    <string name="h_battery_why">בטלפונים של Xiaomi, Samsung ועוד, חיסכון הסוללה \"הורג\" אפליקציות ברקע. מומלץ מאוד. בשיאומי צריך גם להפעיל \"הפעלה אוטומטית\" (Autostart) בהגדרות האפליקציה.</string>
+    <string name="h_geofence">רישום אזורים במערכת</string>
+    <string name="h_geofence_bad">המערכת מחקה את האזורים (כנראה המיקום כובה). פתיחת המסך הזה רושמת אותם מחדש.</string>
+    <string name="fix">תיקון</string>
+    <string name="continue_btn">המשך</string>
+    <string name="welcome_title">ברוך הבא</string>
+    <string name="welcome_text">האפליקציה מזכירה לך דברים כשאתה מגיע למקום או יוצא ממנו. כל הנתונים נשמרים רק בטלפון שלך.</string>
+</resources>
