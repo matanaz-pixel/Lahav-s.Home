@@ -19,6 +19,7 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.lahav.placereminders.Engine
+import com.lahav.placereminders.EventLog
 import com.lahav.placereminders.Notifier
 import com.lahav.placereminders.R
 import kotlinx.coroutines.launch
@@ -41,6 +42,7 @@ class ApproachService : Service() {
             val now = System.currentTimeMillis()
             val started = startedAt
             if (now - lastFixAt > ApproachTracker.STALL_MS || now - started > ApproachTracker.MAX_RUN_MS) {
+                EventLog.log(this@ApproachService, "GPS מהיר: נעצר (אין קליטת GPS או עבר הזמן המרבי)")
                 stopSelf()
             } else {
                 handler.postDelayed(this, 60_000)
@@ -65,7 +67,10 @@ class ApproachService : Service() {
                 Notifier.trackingNotification(this, getString(R.string.tracking_text)),
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
             )
-        }.onFailure { Log.w(TAG, "startForeground refused", it) }.isSuccess
+        }.onFailure {
+            Log.w(TAG, "startForeground refused", it)
+            EventLog.log(this, "GPS מהיר: המערכת סירבה להפעיל (${it.javaClass.simpleName}). נשען על Geofence רגיל")
+        }.isSuccess
         if (!ok || !GeofenceManager.hasPermissions(this)) {
             stopSelf()
             return START_NOT_STICKY
@@ -74,6 +79,7 @@ class ApproachService : Service() {
             startedAt = System.currentTimeMillis()
             lastFixAt = startedAt
             tracker = ApproachTracker(startedAt)
+            EventLog.log(this, "GPS מהיר: התחיל")
             request(5_000)
             handler.postDelayed(watchdog, 60_000)
         }
@@ -99,9 +105,13 @@ class ApproachService : Service() {
         val step = t.step(store.items.value, loc.latitude, loc.longitude, loc.accuracy, lastFixAt)
         if (step.observations.isNotEmpty()) {
             val app = applicationContext
-            Engine.scope.launch { for ((id, inside) in step.observations) Engine.observe(app, id, inside) }
+            Engine.scope.launch { for ((id, inside) in step.observations) Engine.observe(app, id, inside, source = "GPS מהיר") }
         }
         if (step.stop) {
+            EventLog.log(this, "GPS מהיר: נעצר. " + when {
+                step.nearestEdgeM == null -> "אין תזכורת שמחכה בקרבת מקום"
+                else -> "לא מתקרבים (${step.nearestEdgeM.toInt()} מ' מהאזור)"
+            })
             stopSelf()
             return
         }
@@ -119,10 +129,14 @@ class ApproachService : Service() {
 
         fun start(context: Context) {
             // בלי הרשאת רקע אנדרואיד 14+ זורק SecurityException; עדיף לא לנסות בכלל
-            if (!GeofenceManager.hasPermissions(context)) return
+            if (!GeofenceManager.hasPermissions(context)) {
+                EventLog.log(context, "GPS מהיר: לא הופעל, חסרה הרשאת מיקום 'תמיד'")
+                return
+            }
             runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, ApproachService::class.java))
             }.onFailure {
+                EventLog.log(context, "GPS מהיר: לא הופעל (${it.javaClass.simpleName})")
                 // לא אמור לקרות (אירוע Geofence הוא חריג מותר), אבל אם יצרן חוסם,
                 // ה-Geofence הרגיל עדיין יתריע, רק לאט יותר.
                 Log.w(TAG, "could not start approach service", it)

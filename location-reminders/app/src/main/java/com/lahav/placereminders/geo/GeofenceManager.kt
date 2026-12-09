@@ -15,6 +15,9 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
 import com.lahav.placereminders.Engine
+import com.lahav.placereminders.EventLog
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.location.GeofenceStatusCodes
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -48,7 +51,10 @@ object GeofenceManager {
     suspend fun sync(context: Context): Result<Int> = mutex.withLock {
         val app = context.applicationContext
         scheduleSafetyNet(app)
-        if (!hasPermissions(app)) return@withLock Result.failure(SecurityException("no location permission"))
+        if (!hasPermissions(app)) {
+            EventLog.log(app, "רישום אזורים: דילוג, חסרה הרשאת מיקום (מדויק/תמיד)")
+            return@withLock Result.failure(SecurityException("no location permission"))
+        }
 
         val fences = mutableListOf<Geofence>()
         for (r in Engine.store(app).items.value.filter { it.enabled }.sortedBy { it.createdAt }) {
@@ -98,8 +104,24 @@ object GeofenceManager {
                 }
             }
             setUnavailable(app, false)
+            val inner = fences.count { it.requestId.startsWith(PREFIX_INNER) }
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+                putInt(KEY_COUNT, fences.size)
+                putLong(KEY_SYNCED_AT, System.currentTimeMillis())
+            }
+            EventLog.log(app, "רישום אזורים: הצליח. $inner תזכורות, ${fences.size - inner} טבעות התקרבות")
             fences.size
-        }.onFailure { setUnavailable(app, true) }
+        }.onFailure { e ->
+            setUnavailable(app, true)
+            val code = (e as? ApiException)?.statusCode
+            EventLog.log(app, "רישום אזורים: נכשל. " + when (code) {
+                GeofenceStatusCodes.GEOFENCE_NOT_AVAILABLE -> "המערכת סירבה (1000). כמעט תמיד: 'דיוק מיקום של Google' כבוי"
+                GeofenceStatusCodes.GEOFENCE_TOO_MANY_GEOFENCES -> "יותר מדי אזורים (1001)"
+                GeofenceStatusCodes.GEOFENCE_INSUFFICIENT_LOCATION_PERMISSION -> "אין הרשאת מיקום 'תמיד' (1004)"
+                null -> e.javaClass.simpleName + ": " + e.message
+                else -> "קוד $code"
+            })
+        }
     }
 
     /** רשת ביטחון: רישום מחדש כל ~6 שעות. לא מדויק בכוונה, כדי לא לבזבז סוללה. */
@@ -119,6 +141,12 @@ object GeofenceManager {
 
     private const val PREFS = "geo"
     private const val KEY_UNAVAILABLE = "unavailable"
+    private const val KEY_COUNT = "count"
+    private const val KEY_SYNCED_AT = "syncedAt"
+
+    /** כמה אזורים רשומים כרגע במערכת, ומתי נרשמו לאחרונה בהצלחה. */
+    fun lastSync(context: Context): Pair<Int, Long> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).let { it.getInt(KEY_COUNT, 0) to it.getLong(KEY_SYNCED_AT, 0L) }
 
     fun setUnavailable(context: Context, value: Boolean) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_UNAVAILABLE, value) }

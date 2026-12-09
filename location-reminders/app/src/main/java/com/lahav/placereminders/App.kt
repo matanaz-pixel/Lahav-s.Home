@@ -43,7 +43,7 @@ object Engine {
      * ההתראה מוצגת **לפני** רישום ה-geofences מחדש, כדי שלא תחכה לשום IPC.
      * הפונקציה suspend כדי שה-Receiver ימתין לסיום (goAsync) ולא ייהרג באמצע.
      */
-    suspend fun observe(context: Context, id: String, inside: Boolean) {
+    suspend fun observe(context: Context, id: String, inside: Boolean, source: String = "") {
         var fired: Pair<Reminder, Fire>? = null
         var needsResync = false
         store(context).update { list ->
@@ -51,6 +51,11 @@ object Engine {
                 if (r.id != id) return@map r
                 val (next, fire) = ReminderLogic.observe(r, inside)
                 if (fire != null) fired = next to fire
+                if (r.inside != next.inside || fire != null) {
+                    EventLog.log(context, "\"${r.title}\": " + (if (inside) "בתוך האזור" else "מחוץ לאזור") +
+                        (if (source.isNotEmpty()) " ($source)" else "") +
+                        when { fire != null -> ". מקפיץ התראה"; !r.enabled -> ". התזכורת כבויה"; else -> "" })
+                }
                 // חד־פעמית שהופעלה: מוחקים את ה-geofence שלה.
                 // מצב מהיר שהשתנה בו "בפנים/בחוץ": טבעות ההתקרבות נרשמות רק כשבחוץ.
                 if (r.enabled != next.enabled || (r.usesFastMode && r.inside != next.inside)) needsResync = true

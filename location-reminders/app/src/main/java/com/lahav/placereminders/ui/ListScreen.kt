@@ -74,6 +74,7 @@ fun ListScreen(
                             Text(r.placeName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Text(summary(r), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        if (r.enabled && r.inside) Text(stringResource(R.string.inside_now), style = MaterialTheme.typography.labelSmall)
                     }
                     Switch(checked = r.enabled, onCheckedChange = { onToggle(r, it) })
                     IconButton(onClick = { toDelete = r }) {

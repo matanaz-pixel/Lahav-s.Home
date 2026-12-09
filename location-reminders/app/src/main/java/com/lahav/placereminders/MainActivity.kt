@@ -183,6 +183,10 @@ private suspend fun save(context: android.content.Context, r: Reminder): SaveRes
         Locator.current(context)?.let { GeoMath.distanceM(it.latitude, it.longitude, r.lat, r.lng) <= r.radiusM } ?: false
     } else r.inside
     store.upsert(r.copy(inside = inside))
+    if (r.enabled) EventLog.log(
+        context,
+        context.getString(R.string.saved_log, r.title, context.getString(if (inside) R.string.inside_word else R.string.outside_word)),
+    )
     GeofenceManager.sync(context)
     return SaveResult.Ok
 }

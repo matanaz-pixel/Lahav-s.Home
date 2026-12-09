@@ -38,10 +38,25 @@ object Notifier {
 
     fun notificationId(reminderId: String) = 1000 + (reminderId.hashCode() and 0x7fffffff) % 1_000_000
 
+    /** null אם אפשר להציג; אחרת הסיבה שההתראה תיחסם. */
+    fun blockedReason(context: Context): String? {
+        val nm = NotificationManagerCompat.from(context)
+        return when {
+            android.os.Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED -> "אין הרשאת התראות"
+            !nm.areNotificationsEnabled() -> "ההתראות של האפליקציה כבויות בהגדרות"
+            nm.getNotificationChannel(CH_ALERTS)?.importance == NotificationManager.IMPORTANCE_NONE -> "ערוץ 'תזכורות' כבוי בהגדרות"
+            else -> null
+        }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
     fun showReminder(context: Context, r: Reminder, fire: Fire) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-            android.os.Build.VERSION.SDK_INT >= 33
-        ) return
+        blockedReason(context)?.let {
+            EventLog.log(context, "התראה \"${r.title}\" נחסמה: $it")
+            return
+        }
+        EventLog.log(context, "התראה הוצגה: \"${r.title}\"")
         val nid = notificationId(r.id)
         val place = r.placeName.ifBlank { context.getString(R.string.the_place) }
         val text = buildString {
@@ -67,7 +82,11 @@ object Notifier {
             .addAction(0, context.getString(R.string.action_snooze_15), action(context, r.id, fire, ACTION_SNOOZE, 15))
             .addAction(0, context.getString(R.string.action_snooze_60), action(context, r.id, fire, ACTION_SNOOZE, 60))
             .build()
-        NotificationManagerCompat.from(context).notify(nid, n)
+        try {
+            NotificationManagerCompat.from(context).notify(nid, n) // ההרשאה נבדקה ב-blockedReason
+        } catch (e: SecurityException) {
+            EventLog.log(context, "התראה \"${r.title}\" נחסמה: ${e.message}")
+        }
     }
 
     fun trackingNotification(context: Context, text: String): Notification =

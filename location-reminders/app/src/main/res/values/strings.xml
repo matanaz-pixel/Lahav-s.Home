@@ -72,4 +72,29 @@
     <string name="continue_btn">המשך</string>
     <string name="welcome_title">ברוך הבא</string>
     <string name="welcome_text">האפליקציה מזכירה לך דברים כשאתה מגיע למקום או יוצא ממנו. כל הנתונים נשמרים רק בטלפון שלך.</string>
+    <!-- אבחון -->
+    <string name="h_accuracy">"דיוק מיקום של Google" פעיל</string>
+    <string name="h_accuracy_why">בלי ההגדרה הזו אנדרואיד לא מזהה הגעה לאזורים בכלל.</string>
+    <string name="h_xiaomi">הגדרות שיאומי (חובה, בדיקה ידנית)</string>
+    <string name="h_xiaomi_why">שיאומי חוסמת אפליקציות סגורות גם כשכל ההרשאות מאושרות, ואת זה אי אפשר לזהות אוטומטית. בצע את שלושת הצעדים ואז סמן:
+1. הפעלה אוטומטית (Autostart): פעיל.
+2. חיסכון בסוללה: "ללא הגבלות".
+3. ברשימת האפליקציות האחרונות: לחיצה ארוכה על האפליקציה ← נעילה (מנעול).</string>
+    <string name="xiaomi_autostart">הפעלה אוטומטית</string>
+    <string name="xiaomi_battery">חיסכון בסוללה</string>
+    <string name="xiaomi_done">ביצעתי את שלושת הצעדים</string>
+    <string name="sync_status">אזורים רשומים במערכת: %1$d · עודכן: %2$s</string>
+    <string name="sync_never">אזורים רשומים במערכת: עדיין לא נרשמו</string>
+    <string name="test_notification">שלח התראת ניסיון</string>
+    <string name="test_title">התראת ניסיון</string>
+    <string name="test_place">המקום לדוגמה</string>
+    <string name="log_title">יומן אירועים</string>
+    <string name="log_hint">אחרי נסיעת בדיקה שלא עבדה: לחץ "שיתוף" ושלח לי את היומן.</string>
+    <string name="log_empty">אין עדיין אירועים</string>
+    <string name="share">שיתוף</string>
+    <string name="clear">ניקוי</string>
+    <string name="saved_log">נשמרה "%1$s". כרגע אתה %2$s לאזור</string>
+    <string name="inside_word">בתוך</string>
+    <string name="outside_word">מחוץ</string>
+    <string name="inside_now">● אתה בתוך האזור עכשיו</string>
 </resources>
