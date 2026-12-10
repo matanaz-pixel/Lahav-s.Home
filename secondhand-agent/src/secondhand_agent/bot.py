@@ -163,10 +163,14 @@ def build_app(cfg: Config) -> Application:
                 log.exception("messenger loop failed")
             await asyncio.sleep(random.uniform(0.75, 1.25) * POLL_MINUTES * 60)
 
-    async def on_startup(application: Application):
-        application.create_task(messenger_loop())
+    tasks: list[asyncio.Task] = []
+
+    async def on_startup(_):
+        tasks.append(asyncio.get_running_loop().create_task(messenger_loop()))
 
     async def on_shutdown(_):
+        for t in tasks:
+            t.cancel()
         await browser.close()
 
     app = Application.builder().token(cfg.telegram_token).post_init(on_startup).post_shutdown(on_shutdown).build()

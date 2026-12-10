@@ -17,6 +17,11 @@ if errorlevel 1 (
     exit /b 1
   )
 )
+2>nul (>>bot.log echo.) || (
+  echo The bot is already running in another window. Use that window, or close it first.
+  pause
+  exit /b 1
+)
 echo The bot is running. Leave this window open. Close it to stop. Log: bot.log
 py -3 -m secondhand_agent.main > bot.log 2>&1
 echo.
