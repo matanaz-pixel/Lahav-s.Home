@@ -22,3 +22,14 @@ def test_enhance(tmp_path):
     Image.new("RGB", (3000, 2000), (120, 130, 140)).save(src)
     out = enhance(src, tmp_path / "o.jpg")
     assert max(Image.open(out).size) <= 1600
+
+
+def test_studio_compose():
+    from secondhand_agent.studio import compose
+
+    cut = Image.new("RGBA", (400, 500), (0, 0, 0, 0))
+    for x in range(100, 300):
+        for y in range(100, 400):
+            cut.putpixel((x, y), (30, 90, 160, 255))
+    out = compose(cut, "אגרטל כחול במצב טוב", ["קרמיקה", "מצב טוב", "איסוף עצמי"])
+    assert out.size == (1080, 1350)

@@ -1,8 +1,12 @@
 from pathlib import Path
 
-from . import images, pricing, listing, vision
+import logging
+
+from . import images, pricing, listing, studio, vision
 from .db import DB
 from .llm import LLM
+
+log = logging.getLogger(__name__)
 
 
 def process_photos(llm: LLM, db: DB, photos: list[Path], out_dir: Path, notes: str = "") -> list[int]:
@@ -15,6 +19,15 @@ def process_photos(llm: LLM, db: DB, photos: list[Path], out_dir: Path, notes: s
         price_info = pricing.suggest_price(llm, item)
         price = int(price_info["recommended_price"])
         ad = listing.write_listing(llm, item, price, notes)
+        best = item.get("best_image_index")
+        best = best if best in idxs else (idxs[0] if idxs else None)
+        if best is not None:
+            try:
+                hl = (ad.get("highlights") or [])[:3]
+                hero = studio.make_studio_image(photos[best], out_dir / f"item{n}_studio.jpg", ad["title"], hl)
+                enhanced.insert(0, str(hero))
+            except Exception:  # noqa: BLE001 - אם הסטודיו נכשל ממשיכים עם תמונות משופרות
+                log.exception("studio image failed for item %s", n)
         data = {"item": item, "images": enhanced, "pricing": price_info, "listing": ad}
         ids.append(db.add_item(data, price, int(price_info["floor_price"])))
     return ids
