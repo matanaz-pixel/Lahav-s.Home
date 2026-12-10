@@ -16,7 +16,7 @@ from .config import Config
 from .db import DB
 from .llm import LLM
 from .pipeline import process_photos
-from .publishers import facebook, yad2
+from .publishers import facebook, publish, yad2
 
 log = logging.getLogger(__name__)
 ALBUM_WAIT_SECONDS = 4  # המתנה לאיסוף כל תמונות האלבום
@@ -89,6 +89,7 @@ def build_app(cfg: Config) -> Application:
     def yad2_inbox() -> str:
         return db.setting("yad2_inbox", yad2_chat.DEFAULT_INBOX)
 
+    filled_pages: dict[str, object] = {}  # "fb:3" -> דף טופס מלא שממתין לאישור פרסום
     pending_sends: dict[str, dict] = {}  # thread id -> תשובה שממתינה לאישור
 
     async def notify(text: str, kb: InlineKeyboardMarkup | None = None):
@@ -292,7 +293,12 @@ def build_app(cfg: Config) -> Application:
             await q.message.reply_text(f"המילוי נכשל ({type(e).__name__}). אפשר להעתיק את הטקסט מהכרטיס ולפרסם ידנית.")
             return
         db.update_item(it["id"], status="ready")
-        await q.message.reply_text(res.summary()[:4000])
+        key = f"{'fb' if module is facebook else 'y2'}:{it['id']}"
+        kb = None
+        if res.complete and res.page is not None:
+            filled_pages[key] = res.page
+            kb = InlineKeyboardMarkup([[Btn("🚀 פרסם", callback_data=f"go:{key}")]])
+        await q.message.reply_text(res.summary()[:4000], reply_markup=kb)
         if not res.complete:  # נתקע: הטקסט מוכן להעתקה
             ad = it["data"]["listing"]
             await q.message.reply_text(ad["title"])
@@ -305,6 +311,20 @@ def build_app(cfg: Config) -> Application:
             return
         await q.answer()
         action, _, rest = q.data.partition(":")
+        if action == "go":
+            page = filled_pages.get(rest)
+            await q.edit_message_reply_markup(None)
+            async with browser.lock:
+                err = await publish.click_publish(page)
+            if err:
+                await q.message.reply_text(f"לא פרסמתי: {err}")
+                return
+            filled_pages.pop(rest, None)
+            item_id = int(rest.split(":")[1])
+            db.update_item(item_id, status="published")
+            where = "בפייסבוק" if rest.startswith("fb") else "ביד2"
+            await q.message.reply_text(f"🚀 #{item_id} פורסם {where}. מעכשיו אני עונה לקונים לבד ומעדכן אותך.")
+            return
         if action in ("send", "resume", "map"):
             tid, _, extra = rest.partition(":")
             if action == "send":

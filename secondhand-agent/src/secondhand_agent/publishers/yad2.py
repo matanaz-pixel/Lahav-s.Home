@@ -15,5 +15,6 @@ async def fill(browser: Browser, llm, it: dict, images: list[str]) -> FillResult
     if reason := await blocked_reason(page):
         res.problem = reason
         return res
+    res.page = page
     res.status, res.notes = await form_agent.run(page, llm, goal_for(it, "yad2"), images)
     return res

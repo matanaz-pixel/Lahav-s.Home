@@ -11,6 +11,7 @@ class FillResult:
     problem: str | None = None
     status: str = "done"  # done | stuck | max_steps
     notes: list[str] = field(default_factory=list)
+    page: object = field(default=None, repr=False)  # הדף הפתוח, לפרסום מטלגרם
 
     @property
     def complete(self) -> bool:
@@ -27,7 +28,7 @@ class FillResult:
         if self.missing:
             lines.append(f"תשלים ידנית: {', '.join(self.missing)}.")
         if self.status == "done":
-            lines.append('הגעתי לשלב הפרסום ועצרתי. בדוק את הטופס בחלון הדפדפן, לחץ "פרסם" בעצמך, ואז "✅ פרסמתי" כאן.')
+            lines.append('הגעתי לשלב הפרסום ועצרתי. לחץ "🚀 פרסם" כאן כדי לפרסם, או בדוק קודם בחלון הדפדפן.')
         else:
             lines.append("נעצרתי באמצע הטופס. השלם בחלון הדפדפן מהמקום שעצרתי, ואז לחץ \"פרסם\".")
         return "\n".join(lines)

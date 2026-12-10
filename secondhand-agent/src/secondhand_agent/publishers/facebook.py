@@ -26,6 +26,7 @@ async def fill(browser: Browser, llm, it: dict, images: list[str]) -> FillResult
         (res.filled if await fill_field(page, names, value) else res.missing).append(label)
     # השאר (קטגוריה, מצב, מיקום ושדות שלא נמצאו): הסוכן משלים ועוצר לפני "פרסם"
     goal = goal_for(it, "facebook") | {"already_filled": res.filled}
+    res.page = page
     res.status, res.notes = await form_agent.run(page, llm, goal, images)
     res.missing = []
     return res
