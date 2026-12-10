@@ -4,6 +4,11 @@
 
 תכנון מלא: [docs/architecture.md](docs/architecture.md)
 
+## שני חלקים, אותם כללים
+- **בוט טלגרם** (`src/`): צילום מהטלפון, מודעה, תמחור, אישור בכפתורים. רץ על Gemini או Claude.
+- **סקיל ל-Claude** (`skill/yad-shniya-agent/SKILL.md`): פרסום בדפדפן (יד2, מרקטפלייס, קבוצות פייסבוק), חיפוש קבוצות, קנייה והערכה, מעקב ב-Google Sheets וסריקה יומית. הסקיל מתבסס על אותם פרומפטים מתיקיית `prompts/`.
+- **סטודיו תמונה** (`skill/yad-shniya-agent/studio_ad.py`): הסרת רקע ועיצוב מודעה 1080×1350. התקנה: `pip install -e ".[studio]"`. מייפים את ההצגה ולא את הפריט.
+
 ## מודל: Gemini בשכבה החינמית
 כברירת מחדל הסוכן עובד עם Gemini של גוגל (`gemini-2.5-flash`, תומך בתמונות ובעברית), ובשכבה החינמית אין תשלום ואין צורך בכרטיס אשראי.
 שכבת הספק מופשטת (`src/secondhand_agent/llm.py`): כדי לחזור ל-Claude משנים בהגדרות `LLM_PROVIDER=anthropic`, מוסיפים `ANTHROPIC_API_KEY`, ומתקינים `pip install -e ".[anthropic]"`. אפשר גם לבחור מודל אחר עם `LLM_MODEL`.
