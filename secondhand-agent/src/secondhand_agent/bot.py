@@ -10,7 +10,7 @@ from telegram import InlineKeyboardButton as Btn
 from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from . import market, messenger, negotiator
+from . import market, messenger, negotiator, yad2_chat
 from .browser import Browser, BrowserError
 from .config import Config
 from .db import DB
@@ -27,16 +27,18 @@ QUIET_HOURS = (23, 7)  # לא עונים בלילה: נראה אנושי יות�
 HELP = """מה אני יודע לעשות:
 📸 שלח תמונה או כמה תמונות (אפשר עם כיתוב: מצב, למה נמכר, עיר) ואחזיר מודעה מוכנה עם מחיר מבוסס שוק.
 📝 בכרטיס המודעה: "מלא בפייסבוק" / "מלא ביד2" ממלאים את הטופס בדפדפן, ואתה לוחץ "פרסם".
-🤖 פייסבוק: אני קורא את הודעות הקונים במרקטפלייס כל כמה דקות, מתמקח ועונה. כשקונה מוכן לקנות אקרא לך.
-💬 יד2 (או כל מקום אחר): "קונה חדש" בכרטיס, ואז הדבק לי את ההודעות של הקונה ואחזיר תשובה להעתקה.
+🤖 פייסבוק ויד2: אני קורא את הודעות הקונים כל כמה דקות, מתמקח ועונה לבד. אתה מקבל עדכון על כל הודעה, ואני קורא לך רק כשצריך אותך או כשקונה מוכן לקנות.
+💬 קונה מוואטסאפ או מטלפון: "קונה חדש" בכרטיס, הדבק את ההודעה ואחזיר תשובה להעתקה.
 
 פקודות:
 /login פותח את פייסבוק ויד2 בדפדפן של הבוט להתחברות חד-פעמית
 /items פריטים פעילים
 /chats שיחות עם קונים
 /price מספר_פריט מחיר [רצפה] לשינוי מחיר
-/autosend on|off שליחה אוטומטית בפייסבוק (off = אני מציע ואתה מאשר בכפתור)
-/fb on|off הפעלה או עצירה של קריאת ההודעות בפייסבוק
+/autosend on|off שליחה אוטומטית לקונים (off = אני מציע ואתה מאשר בכפתור)
+/fb on|off קריאת הודעות בפייסבוק
+/yad2 on|off קריאת הודעות ביד2
+/yad2inbox כתובת, אם עמוד ההודעות ביד2 לא נמצא
 /sold מספר_פריט סימון כנמכר"""
 
 
@@ -84,6 +86,9 @@ def paid_kb(item_id: int) -> InlineKeyboardMarkup:
 def build_app(cfg: Config) -> Application:
     llm, db = LLM(cfg.anthropic_key, cfg.model), DB(cfg.data_dir / "agent.db")
     browser = Browser(cfg.data_dir / "browser_profile")
+    def yad2_inbox() -> str:
+        return db.setting("yad2_inbox", yad2_chat.DEFAULT_INBOX)
+
     pending_sends: dict[str, dict] = {}  # thread id -> תשובה שממתינה לאישור
 
     async def notify(text: str, kb: InlineKeyboardMarkup | None = None):
@@ -94,11 +99,14 @@ def build_app(cfg: Config) -> Application:
         if not p:
             return "אין תשובה ממתינה לשיחה הזו."
         async with browser.lock:
-            err = await messenger.send(browser, p["href"], p["reply"])
+            if tid.startswith("y2:"):
+                err = await yad2_chat.send(browser, yad2_inbox(), p["href"], p.get("buyer_name", ""), p["reply"])
+            else:
+                err = await messenger.send(browser, p["href"], p["reply"])
         if err:
             pending_sends[tid] = p
             return f"השליחה ל{p['label']} נכשלה: {err}"
-        db.add_message(p["item_id"], p["buyer"], "out", p["reply"], channel="facebook")
+        db.add_message(p["item_id"], p["buyer"], "out", p["reply"], channel="yad2" if tid.startswith("y2:") else "facebook")
         return f"✅ נשלח ל{p['label']}: {p['reply']}"
 
     async def handle_thread(t: dict):
@@ -121,9 +129,10 @@ def build_app(cfg: Config) -> Application:
             await notify(f"📩 {label} כתב: {incoming}\nלאיזה פריט זה שייך?", InlineKeyboardMarkup(kb) if kb else None)
             return
         db.upsert_thread(t["id"], item_id=item_id)
-        it, buyer = db.get_item(item_id), f"fb:{t['id']}"
+        it = db.get_item(item_id)
+        buyer = t["id"] if t["id"].startswith("y2:") else f"fb:{t['id']}"
         out = await asyncio.to_thread(negotiator.respond, llm, it, db.history(item_id, buyer), incoming)
-        db.add_message(item_id, buyer, "in", incoming, channel="facebook")
+        db.add_message(item_id, buyer, "in", incoming, channel="yad2" if buyer.startswith("y2:") else "facebook")
         if it["status"] in ("draft", "ready", "published"):
             db.update_item(item_id, status="negotiating")
         action, reply = out["action"], (out.get("reply") or "").strip()
@@ -132,7 +141,8 @@ def build_app(cfg: Config) -> Application:
             await notify(f"{head}\nלא עניתי: {out.get('reason', '')}")
             return
         if reply:
-            pending_sends[t["id"]] = {"href": t["href"], "reply": reply, "item_id": item_id, "buyer": buyer, "label": label}
+            pending_sends[t["id"]] = {"href": t["href"], "reply": reply, "item_id": item_id, "buyer": buyer, "label": label,
+                                      "buyer_name": t.get("buyer_name", "")}
         if action == "escalate":
             db.upsert_thread(t["id"], paused=1)
             kb = [[Btn("▶️ החזר לטיפול הבוט", callback_data=f"resume:{t['id']}")]]
@@ -141,7 +151,7 @@ def build_app(cfg: Config) -> Application:
             await notify(f"{head}\n⚠️ עצרתי, צריך אותך: {out.get('reason', '')}" + (f"\nהצעה: {reply}" if reply else ""),
                          InlineKeyboardMarkup(kb))
             return
-        if reply and db.setting("autosend", "off") == "on":
+        if reply and db.setting("autosend", "on") == "on":
             await notify(f"{head}\n" + await do_send(t["id"]))
         elif reply:
             await notify(f"{head}\nתשובה מוצעת: {reply}",
@@ -159,11 +169,23 @@ def build_app(cfg: Config) -> Application:
                 hour = time.localtime().tm_hour
                 quiet = hour >= QUIET_HOURS[0] or hour < QUIET_HOURS[1]
                 active = any(i["status"] in ("published", "negotiating") for i in db.open_items())
-                if db.setting("fb", "on") == "on" and active and not quiet:
-                    async with browser.lock:
-                        threads, problem = await messenger.read_threads(browser)
+                if active and not quiet:
+                    threads, problems = [], []
+                    if db.setting("fb", "on") == "on":
+                        async with browser.lock:
+                            fb_threads, problem = await messenger.read_threads(browser)
+                        threads += fb_threads
+                        if problem:
+                            problems.append(f"פייסבוק: {problem}")
+                    if db.setting("yad2", "on") == "on":
+                        async with browser.lock:
+                            y2_threads, problem = await yad2_chat.read_threads(browser, llm, yad2_inbox())
+                        threads += y2_threads
+                        if problem:
+                            problems.append(problem)
+                    problem = " | ".join(problems) or None
                     if problem and problem != last_problem:
-                        await notify(f"⚠️ פייסבוק: {problem}")
+                        await notify(f"⚠️ {problem}")
                     last_problem = problem
                     for t in threads:
                         try:
@@ -404,12 +426,20 @@ def build_app(cfg: Config) -> Application:
     async def toggle_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         key = update.message.text.split()[0].lstrip("/").split("@")[0]
         if not ctx.args or ctx.args[0] not in ("on", "off"):
-            await update.message.reply_text(f"מצב נוכחי: {db.setting(key, 'off' if key == 'autosend' else 'on')}. שימוש: /{key} on|off")
+            await update.message.reply_text(f"מצב נוכחי: {db.setting(key, 'on')}. שימוש: /{key} on|off")
             return
         db.set_setting(key, ctx.args[0])
         await update.message.reply_text(f"{key} = {ctx.args[0]}")
 
-    app.add_handler(CommandHandler(["autosend", "fb"], toggle_cmd, filters=owner))
+    async def yad2inbox_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+        if not ctx.args or not ctx.args[0].startswith("https://www.yad2.co.il/"):
+            await update.message.reply_text(f"כתובת נוכחית: {yad2_inbox()}\nשימוש: /yad2inbox https://www.yad2.co.il/...")
+            return
+        db.set_setting("yad2_inbox", ctx.args[0])
+        await update.message.reply_text("שמרתי. אקרא משם בסבב הבא.")
+
+    app.add_handler(CommandHandler("yad2inbox", yad2inbox_cmd, filters=owner))
+    app.add_handler(CommandHandler(["autosend", "fb", "yad2"], toggle_cmd, filters=owner))
     app.add_handler(CommandHandler(["start", "help"], start, filters=owner))
     app.add_handler(CommandHandler("login", login, filters=owner))
     app.add_handler(CommandHandler("items", items_cmd, filters=owner))
