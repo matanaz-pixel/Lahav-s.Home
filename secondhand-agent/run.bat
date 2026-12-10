@@ -6,11 +6,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-py -3 -c "import secondhand_agent, rembg, telegram, anthropic, bidi, PIL" >nul 2>nul
+py -3 -c "import secondhand_agent, rembg, telegram, anthropic, bidi, PIL, playwright" >nul 2>nul
 if errorlevel 1 (
   echo Installing, this can take a few minutes...
   py -3 -m pip install -e . > install.log 2>&1
-  py -3 -c "import secondhand_agent, rembg, telegram, anthropic, bidi, PIL" >nul 2>nul
+  py -3 -c "import secondhand_agent, rembg, telegram, anthropic, bidi, PIL, playwright" >nul 2>nul
   if errorlevel 1 (
     echo INSTALL FAILED. Details saved to install.log
     pause
