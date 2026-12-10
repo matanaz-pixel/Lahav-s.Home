@@ -68,6 +68,19 @@ def item_text(it: dict) -> str:
     return "\n".join(p for p in parts if p is not None)
 
 
+def handoff_text(buyer: str, item_id: int, out: dict) -> str:
+    price = f" ב-{out['counter_price']} ₪" if out.get("counter_price") else ""
+    method = {"bit": "ביט", "paybox": "פייבוקס", "cash": "מזומן באיסוף"}.get(out.get("payment_method") or "", "")
+    pay = f" תשלום: {method}." if method else ""
+    return (f"🔔 {buyer} מוכן לקנות את #{item_id}{price}.{pay} מכאן אתה: תיאום איסוף.\n"
+            "כסף נחשב רק כשאתה רואה אותו באפליקציה שלך, לא צילום מסך. כשהגיע לחץ \"שולם\".")
+
+
+def paid_kb(item_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[Btn("💰 שולם", callback_data=f"paid:{item_id}"),
+                                  Btn("🎉 נמסר ונמכר", callback_data=f"sold:{item_id}")]])
+
+
 def build_app(cfg: Config) -> Application:
     llm, db = LLM(cfg.anthropic_key, cfg.model), DB(cfg.data_dir / "agent.db")
     browser = Browser(cfg.data_dir / "browser_profile")
@@ -136,9 +149,7 @@ def build_app(cfg: Config) -> Application:
         if action == "handoff":
             db.upsert_thread(t["id"], paused=1)
             db.update_item(item_id, status="handoff")
-            price = f" ב-{out['counter_price']} ₪" if out.get("counter_price") else ""
-            await notify(f"🔔 {label} מוכן לקנות את #{item_id}{price}. עכשיו אתה: תיאום איסוף ותשלום בפייסבוק. "
-                         f"כשנמכר שלח /sold {item_id}")
+            await notify(handoff_text(label, item_id, out), paid_kb(item_id))
 
     async def messenger_loop():
         await asyncio.sleep(30)
@@ -246,11 +257,11 @@ def build_app(cfg: Config) -> Application:
         batch["task"] = asyncio.create_task(flush(chat_id, ctx))
 
     async def fill_platform(q, it: dict, module):
-        await q.message.reply_text("פותח את הדפדפן וממלא, אל תיגע בחלון עד שאסיים...")
+        await q.message.reply_text("פותח את הדפדפן וממלא את הטופס שלב אחרי שלב (1-3 דקות). אל תיגע בחלון עד שאסיים...")
         imgs = [str(Path(p).resolve()) for p in it["data"]["images"]][:10]
         try:
             async with browser.lock:
-                res = await module.fill(browser, it["data"]["listing"], it["price"], imgs)
+                res = await module.fill(browser, llm, it, imgs)
         except BrowserError as e:
             await q.message.reply_text(str(e))
             return
@@ -259,12 +270,11 @@ def build_app(cfg: Config) -> Application:
             await q.message.reply_text(f"המילוי נכשל ({type(e).__name__}). אפשר להעתיק את הטקסט מהכרטיס ולפרסם ידנית.")
             return
         db.update_item(it["id"], status="ready")
-        await q.message.reply_text(res.summary())
-        if module is yad2:  # ביד2 האשף ארוך: הטקסט מוכן להעתקה
+        await q.message.reply_text(res.summary()[:4000])
+        if not res.complete:  # נתקע: הטקסט מוכן להעתקה
             ad = it["data"]["listing"]
             await q.message.reply_text(ad["title"])
             await q.message.reply_text(ad["description"])
-            await q.message.reply_text(f"תמונות: {Path(imgs[0]).parent if imgs else '-'}")
 
     async def on_button(update: Update, _):
         q = update.callback_query
@@ -304,6 +314,14 @@ def build_app(cfg: Config) -> Application:
         elif action == "buy":
             state["await_buyer_for"] = item_id
             await q.message.reply_text("איך לקרוא לקונה? (שם או כינוי קצר, למשל 'דני פייסבוק')")
+        elif action == "paid":
+            db.update_item(item_id, status="paid")
+            await q.message.reply_text(f"💰 #{item_id} סומן כשולם. אחרי האיסוף לחץ \"נמסר ונמכר\".")
+        elif action == "sold":
+            db.update_item(item_id, status="sold")
+            if state["active"] and state["active"][0] == item_id:
+                state["active"] = None
+            await q.message.reply_text(f"🎉 #{item_id} נמכר! סגרתי את הפריט.")
         elif action == "no":
             db.update_item(item_id, status="archived")
             await q.edit_message_reply_markup(None)
@@ -344,11 +362,7 @@ def build_app(cfg: Config) -> Application:
             await update.message.reply_text(reply)
         if action == "handoff":
             db.update_item(item_id, status="handoff")
-            await update.message.reply_text(
-                f"🔔 {buyer} מוכן לקנות את #{item_id}"
-                + (f" ב-{out['counter_price']} ₪" if out.get("counter_price") else "")
-                + ". עכשיו אתה: תיאום איסוף ותשלום. כשנמכר שלח /sold " + str(item_id)
-            )
+            await update.message.reply_text(handoff_text(buyer, item_id, out), reply_markup=paid_kb(item_id))
 
     async def items_cmd(update: Update, _):
         its = db.open_items()

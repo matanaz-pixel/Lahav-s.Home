@@ -70,3 +70,13 @@ def test_db_threads_and_messages(tmp_path):
     assert db.setting("autosend") == "on"
     db.update_item(i, status="published", price=90)
     assert db.get_item(i)["price"] == 90 and len(db.open_items()) == 1
+
+
+def test_payment_link_appended(monkeypatch):
+    monkeypatch.setenv("PAYMENT_BIT", "https://bit.example/pay")
+    monkeypatch.delenv("PAYMENT_PAYBOX", raising=False)
+    out = negotiator.respond(FakeLLM({"reply": "מעולה, שולח קישור", "action": "handoff",
+                                      "payment_method": "bit", "counter_price": 380}), _item(), [], "ביט")
+    assert out["reply"].endswith("לתשלום בביט: https://bit.example/pay")
+    out = negotiator.respond(FakeLLM({"reply": "מעולה", "action": "handoff", "payment_method": "paybox"}), _item(), [], "פייבוקס")
+    assert "http" not in out["reply"]  # פייבוקס לא הוגדר: לא ממציאים קישור

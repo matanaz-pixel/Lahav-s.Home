@@ -2,7 +2,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-STATUSES = ("draft", "ready", "awaiting_approval", "published", "negotiating", "handoff", "sold", "archived")
+STATUSES = ("draft", "ready", "awaiting_approval", "published", "negotiating", "handoff", "paid", "sold", "archived")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items(
@@ -75,7 +75,7 @@ class DB:
 
     def open_items(self) -> list[dict]:
         rows = self.conn.execute(
-            "SELECT id FROM items WHERE status IN ('ready','published','negotiating','handoff') ORDER BY id DESC"
+            "SELECT id FROM items WHERE status IN ('ready','published','negotiating','handoff','paid') ORDER BY id DESC"
         ).fetchall()
         return [self.get_item(r[0]) for r in rows]
 

@@ -34,6 +34,6 @@ def process_photos(
                 enhanced.insert(0, str(hero))
             except Exception:  # noqa: BLE001 - אם הסטודיו נכשל ממשיכים עם תמונות משופרות
                 log.exception("studio image failed for item %s", n)
-        data = {"item": item, "images": enhanced, "pricing": price_info, "listing": ad}
+        data = {"item": item, "images": enhanced, "pricing": price_info, "listing": ad, "notes": notes}
         ids.append(db.add_item(data, price, int(price_info["floor_price"])))
     return ids
