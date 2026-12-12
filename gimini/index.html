@@ -39,38 +39,60 @@ S.add(new THREE.HemisphereLight(0xffffff,0xffc8e6,1.6));
 const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(3,5,6); S.add(sun);
 const mat=(c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const mesh=(g,m,p=[0,0,0],s=[1,1,1])=>{const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);return o};
-// ---- הדמות: בובת שכבות מהתמונה (unicorn.png). ראש נפרד מהגוף, עיפעפיים ופה ככיסויים ----
-const U=new THREE.Group(); S.add(U);
-const SZ=980, PX=7.4/SZ, tex=new THREE.TextureLoader().load('unicorn.png',()=>{},()=>msg('חסר הקובץ gimini/unicorn.png',1));
-tex.colorSpace=THREE.SRGBColorSpace;
-const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
-// תנועת רעמה וזנב. אותה פונקציה בשתי השכבות כדי שלא יהיה קו חיתוך
-const sway=(x,y,t)=>(ss(640,700,x)*ss(250,650,y)*(1-ss(700,760,y))*6+ss(690,870,x)*ss(520,620,y)*14)*Math.sin(t*2.4-y*.01);
-function layer(x0,y0,x1,y1,ox,oy,nx,ny,mat,extra=()=>0){ // ox,oy: נקודת הייחוס בפיקסלים של התמונה
-  const g=new THREE.PlaneGeometry(x1-x0,y1-y0,nx,ny), P=g.attributes.position, base=[];
-  for(let i=0;i<P.count;i++){const px=x0+(x1-x0)/2+P.getX(i), py=y0+(y1-y0)/2-P.getY(i);base.push(px,py);g.attributes.uv.setXY(i,px/SZ,1-py/SZ)}
-  const m=new THREE.Mesh(g,mat); m.userData.upd=t=>{for(let i=0;i<P.count;i++){const px=base[2*i],py=base[2*i+1];P.setXY(i,px+sway(px,py,t)+extra(px,py,t)-ox,oy-py)}P.needsUpdate=true}; return m;
+// ---- הדמות: חד קרן בובתי בתלת מימד, מקורי, נבנה כולו בקוד (בלי קבצים חיצוניים) ----
+const U=new THREE.Group(); S.add(U); const K=new THREE.Group(); K.scale.setScalar(.85); K.rotation.y=.4; U.add(K);
+const M=(c,o={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.55,clearcoat:.35,clearcoatRoughness:.4,sheen:.5,...o});
+const ball=(r,m,p,sc=[1,1,1])=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,40,28),m);o.position.set(...p);o.scale.set(...sc);return o};
+const cream=M(0xf6f1e7), blue=M(0xa8d8e6), tan=M(0xd9bf94), pinkM=M(0xffb7c9), gold=M(0xffd23f,{roughness:.3}), dk=M(0x2b2230,{roughness:.25});
+const LOCKS=[0xff9db8,0xa8d8f0,0xffe27a,0xc9b4ff];
+const starShape=(r)=>{const sh=new THREE.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,q=i%2?r*.45:r;i?sh.lineTo(Math.cos(a)*q,Math.sin(a)*q):sh.moveTo(Math.cos(a)*q,Math.sin(a)*q)}return sh};
+const star=(r,m,p)=>{const o=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(r),{depth:.03,bevelEnabled:false}),m);o.position.set(...p);return o};
+const lock=(col,len,rad)=>{const g=new THREE.Group(),o=new THREE.Mesh(new THREE.CapsuleGeometry(rad,len,6,14),M(col,{roughness:.6}));o.position.y=-len/2;o.scale.z=.6;g.add(o);return g};
+
+// גוף ורגליים
+const bodyG=new THREE.Group(); K.add(bodyG);
+bodyG.add(ball(1.55,cream,[0,-1.9,0],[1,.95,1.1]));
+bodyG.add(ball(.9,cream,[0,-1.5,.5],[1,1,.8]));
+bodyG.add(star(.32,gold,[-.22,-1.65,1.5]));
+for(const [x,z] of [[-.75,.7],[.75,.7],[-.75,-.7],[.75,-.7]]){
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.7,8,16),cream); leg.position.set(x,-3.2,z); bodyG.add(leg);
+  bodyG.add(ball(.43,blue,[x,-3.65,z],[1,.7,1.05])); bodyG.add(ball(.33,tan,[x,-3.95,z+.06],[1,.5,1.15]));
 }
-const bodyMat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.02});
-const headMat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.02});
-headMat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.a*=smoothstep(.378,.413,vMapUv.y);')}; // דהייה בחיבור צוואר-גוף
-const root=new THREE.Group(); root.scale.setScalar(PX); U.add(root);
-const body=layer(0,570,SZ,SZ,490,490,60,30,bodyMat); body.position.set(0,0,0); root.add(body);
-const head=new THREE.Group(); head.position.set(420-490,490-600,1); root.add(head); // ציר הראש: הצוואר
-// אוזניים מרצדות בהתפרצויות קצרות, ובזמן הקשבה הן זזות יותר
-const ear=(px,py,t)=>{const w=((px<300&&py<190)||(px>540&&px<670&&py<210))?ss(200,30,py):0;
-  const e=Math.max(0,Math.sin(t*.8))**10*(state==='listen'?2:1); return w*7*e*Math.sin(t*14)};
-const headMesh=layer(0,0,SZ,610,420,600,60,36,headMat,ear); head.add(headMesh);
-const flat=(c,z)=>new THREE.MeshBasicMaterial({color:c,depthTest:false,transparent:true});
-const lidMat=flat(0xb0b4a0), lineMat=flat(0x2a2024);
-const lids=[[254,310,44,70],[526,310,82,72]].map(([cx,top,rx,ry])=>{
-  const g=new THREE.CircleGeometry(1,40); g.translate(0,-1,0);
-  const lid=new THREE.Mesh(g,lidMat), line=new THREE.Mesh(new THREE.CircleGeometry(1,24),lineMat);
-  lid.userData={top,ry,line}; lid.scale.set(rx,.001,1); line.scale.set(rx*.95,3,1);
-  lid.position.set(cx-420,600-top,2); line.position.set(cx-420,600-top,3); lid.renderOrder=5; line.renderOrder=6; head.add(lid,line); return lid});
-const half=(c,rx)=>{const sh=new THREE.Shape(); sh.absarc(0,0,1,Math.PI,2*Math.PI,false); const m=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),flat(c)); m.scale.set(rx,1,1); m.renderOrder=7; return m};
-const mouth=half(0x6b2233,44), tongue=half(0xe5808f,26); mouth.position.set(340-420,600-508,4); tongue.position.set(340-420,600-508,5); tongue.renderOrder=8; head.add(mouth,tongue); mouth.visible=tongue.visible=false;
-root.position.y=0; let open=0;
+// זנב: ארבעה קווצות צבעוניות מתנדנדות
+const tail=new THREE.Group(); tail.position.set(0,-1.7,-1.5); bodyG.add(tail);
+const tailLocks=LOCKS.map((c,i)=>{const l=lock(c,1.5+i*.1,.3-i*.02);l.rotation.set(.6,0,(i-1.5)*.35);tail.add(l);return l});
+
+// ראש
+const head=new THREE.Group(); head.position.y=.7; K.add(head);
+head.add(ball(1.8,cream,[0,0,0],[1.08,.95,.98]));
+for(const x of[-1,1]){
+  const e=new THREE.Group(); e.position.set(x*1.15,1.55,0); e.rotation.z=-x*.25;
+  const o=new THREE.Mesh(new THREE.ConeGeometry(.5,1.2,24),cream); o.scale.z=.6; e.add(o);
+  const i=new THREE.Mesh(new THREE.ConeGeometry(.3,.85,24),pinkM); i.scale.z=.4; i.position.set(0,-.08,.17); e.add(i); head.add(e); (head.userData.ears??=[]).push(e);
+  head.add(ball(.36,M(0xff9fb8,{roughness:.8}),[x*1.12,-.4,1.38],[1,.7,.4])); // לחיים
+}
+// קרן
+const horn=new THREE.Mesh(new THREE.ConeGeometry(.4,2,32),gold); horn.position.set(0,2.55,.2); head.add(horn);
+for(let k=0;k<5;k++){const t=new THREE.Mesh(new THREE.TorusGeometry(.36-k*.055,.05,8,28),M(0xffb300,{roughness:.3}));t.position.set(0,1.85+k*.38,.2);t.rotation.x=Math.PI/2;head.add(t)}
+// פוני ורעמה
+const manes=[];
+[[-.7,1.55,.9,.9,.5],[0,1.65,.9,1.0,.05],[.7,1.55,.9,.9,-.4],[-1.3,1.2,.4,.9,.8]].forEach(([x,y,z,len,rz],i)=>{const l=lock(LOCKS[i%4],len,.3);l.position.set(x,y,z);l.rotation.set(.75,0,rz);head.add(l)});
+[[1.75,1.2],[1.9,.7],[1.8,.2],[1.7,-.3]].forEach(([x,y],i)=>{const l=lock(LOCKS[i],2.1-i*.25,.38);l.position.set(x+.1,y+.4,-.7);l.rotation.z=.12;head.add(l);manes.push(l)});
+// עיניים גדולות עם כוכבים וריסים
+const eyes=[-1,1].map(x=>{const e=new THREE.Group(); e.position.set(x*.78,.15,1.4); e.userData.s=1.12;
+  e.add(ball(.6,dk,[0,0,0],[.9,1.02,.42]));
+  e.add(ball(.5,M(0x9a5b34,{roughness:.2}),[0,-.03,.1],[.88,1,.45]));
+  e.add(ball(.26,M(0x08060a,{roughness:.15}),[0,.05,.2],[1,1,.5]));
+  e.add(ball(.1,M(0xffffff,{emissive:0xffffff,emissiveIntensity:.5}),[.14,.28,.32]));
+  e.add(star(.17,M(0xe9f6ff,{emissive:0xaed8ff,emissiveIntensity:.5}),[-.2,.22,.3]));
+  for(let k=0;k<3;k++){const l=new THREE.Mesh(new THREE.ConeGeometry(.05,.34,8),dk);l.position.set(x*(.5+k*.07),.55-k*.1,.1);l.rotation.z=-x*(.7+k*.45);e.add(l)}
+  head.add(e);return e});
+// פיסת חוטם, נחיריים, חיוך ופה
+head.add(ball(.62,M(0xfbf8f1),[0,-.6,1.45],[1.15,.8,.65]));
+for(const x of[-1,1])head.add(ball(.06,dk,[x*.22,-.42,1.9],[.8,1.4,.5]));
+const smile=new THREE.Mesh(new THREE.TorusGeometry(.3,.028,8,24,Math.PI),M(0x5a2f2a)); smile.rotation.z=Math.PI; smile.position.set(0,-.55,1.84); head.add(smile);
+const mouth=ball(.3,M(0x7b1f33,{roughness:.4}),[0,-.62,1.82],[1,.01,.3]), tongue=ball(.17,M(0xff8aa0),[0,-.66,1.86],[1,.01,.3]); head.add(mouth,tongue); mouth.visible=tongue.visible=false;
+let open=0;
 
 // ---- שעון חול ענק. החול נחתך בלוחות חיתוך, והרמה יורדת/עולה עם הזמן ----
 const HG=new THREE.Group(); S.add(HG);
@@ -112,12 +134,12 @@ R.setAnimationLoop(t=>{
   t/=1000;
   if(analyser){analyser.getByteTimeDomainData(buf);let s=0;for(const b of buf)s+=(b-128)**2;level=Math.min(1,Math.sqrt(s/buf.length)/128*5)}else level=+new URLSearchParams(location.search).get('mouth')||0; // ?mouth=1 לבדיקת פה פתוח
   open+=(level-open)*.45; const th=state==='think', ls=state==='listen';
-  body.userData.upd(t); headMesh.userData.upd(t);
-  const bl=(t%4)<.14?1:0; lids.forEach(l=>{const h=l.userData.ry*2*bl; l.scale.y=Math.max(.001,h/2); l.userData.line.visible=bl>0; l.userData.line.position.y=600-l.userData.top-h});
-  const m=Math.min(1,open*1.1); mouth.visible=tongue.visible=m>.06; mouth.scale.y=Math.max(.01,m*36); tongue.scale.y=Math.max(.01,m*18); tongue.position.y=mouth.position.y-m*16;
-  head.rotation.z=Math.sin(t*1.3)*.03+(th?.14:0)+(ls?-.05:0)-open*.03; head.position.y=490-600+open*4+Math.sin(t*1.8)*2;
-  root.scale.y=PX*(1+Math.sin(t*2)*.012);
-  U.position.y=U.userData.y+Math.sin(t*1.8)*.05+Math.abs(Math.sin(jump))*.8; jump=jump>0?jump-.12:0;
+  const m=Math.min(1,open*1.1); mouth.visible=tongue.visible=m>.06; mouth.scale.y=Math.max(.01,m*1.1); mouth.position.y=-.62-m*.28; tongue.scale.y=Math.max(.01,m*.6); tongue.position.y=-.8-m*.3; smile.visible=m<.3;
+  const bl=(t%4)<.14?.08:1; eyes.forEach(e=>e.scale.set(1.12,1.12*bl,1.12));
+  head.rotation.z=Math.sin(t*1.3)*.04+(th?.16:0)+(ls?-.06:0)-open*.03; head.rotation.y=Math.sin(t*.7)*.1; head.rotation.x=(ls?.1:0)+open*.05; head.position.y=.7+Math.sin(t*1.8)*.04;
+  head.userData.ears.forEach((e,i)=>e.rotation.z=(i?-1:1)*-.25+Math.max(0,Math.sin(t*.8))**10*(ls?2:1)*Math.sin(t*14)*.18*(i?1:-1));
+  manes.forEach((l,i)=>l.rotation.z=.12+Math.sin(t*2-i*.7)*.07); tailLocks.forEach((l,i)=>{l.rotation.z=(i-1.5)*.35+Math.sin(t*2.6-i*.6)*.18});
+  K.scale.y=.85*(1+Math.sin(t*2)*.012);
   if(endAt){frac=Math.max(0,1-(performance.now()-endAt.s)/(BRUSH_SECONDS*1000));hgSet(frac);if(!frac&&!endAt.done){endAt.done=1;finish()}}
   for(const m of confetti){m.position.add(m.userData.v);m.userData.v.y-=.004;m.rotation.x+=m.userData.r;m.rotation.z+=m.userData.r/2}
   R.render(S,C);
